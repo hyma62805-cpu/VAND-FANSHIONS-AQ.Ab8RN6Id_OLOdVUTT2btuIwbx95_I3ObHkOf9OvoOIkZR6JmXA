@@ -1,0 +1,6 @@
+{
+  "name": "Chat App",
+  "description": "A real-time collaborative chat application featuring persistent workspace rooms, live active user presence, message replies, emoji reactions, and a built-in server-side AI assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

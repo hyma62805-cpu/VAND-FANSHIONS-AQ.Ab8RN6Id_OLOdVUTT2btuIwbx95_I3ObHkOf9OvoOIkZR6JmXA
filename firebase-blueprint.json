@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "ChatChannel": {
+      "title": "Chat Channel",
+      "description": "A workspace collaboration channel or room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["General", "Tech", "Social", "Special"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isCustom": { "type": "boolean" }
+      },
+      "required": ["id", "name", "description", "category", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "A conversation message written inside a channel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "channelId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userAvatarColor": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "reactions": { "type": "object" },
+        "replyTo": { "type": "object" }
+      },
+      "required": ["id", "channelId", "userId", "userName", "userAvatarColor", "text", "timestamp"]
+    },
+    "UserPresence": {
+      "title": "User Presence",
+      "description": "Real-time user status and profile presence updates.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarColor": { "type": "string" },
+        "status": { "type": "string", "enum": ["online", "away", "offline"] },
+        "bio": { "type": "string" },
+        "lastActive": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "avatarColor", "status", "lastActive"]
+    }
+  },
+  "firestore": {
+    "/channels/{channelId}": {
+      "schema": "ChatChannel",
+      "description": "Workspace conversation rooms and chat lobbies."
+    },
+    "/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Collection of all chat feed messages across all channels."
+    },
+    "/presence/{userId}": {
+      "schema": "UserPresence",
+      "description": "Listing of all user statuses, bios, active avatars, and metadata."
+    }
+  }
+}

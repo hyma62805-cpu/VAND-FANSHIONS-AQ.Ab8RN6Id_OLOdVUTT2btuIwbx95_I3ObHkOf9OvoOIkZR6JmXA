@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- REUSABLE SECURITY PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- ENTITY SCHEMA VALIDATORS ---
+
+    // 1. UserPresence Validator
+    function isValidUserPresence(data) {
+      return data.uid is string && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.avatarColor is string && data.avatarColor.size() >= 3 && data.avatarColor.size() <= 50
+        && (data.status == 'online' || data.status == 'away' || data.status == 'offline')
+        && data.lastActive is string
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000));
+    }
+
+    // 2. ChatChannel Validator
+    function isValidChatChannel(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 500
+        && (data.category == 'General' || data.category == 'Tech' || data.category == 'Social' || data.category == 'Special')
+        && data.createdAt is string
+        && (!('isCustom' in data) || data.isCustom is boolean);
+    }
+
+    // 3. ChatMessage Validator
+    function isValidChatMessage(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.channelId is string && data.channelId.size() <= 128
+        && (data.userId == request.auth.uid || data.userId == 'CoreAI')
+        && data.userName is string && data.userName.size() <= 100
+        && data.userAvatarColor is string && data.userAvatarColor.size() <= 50
+        && (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 100))
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 10000
+        && data.timestamp is string
+        && (!('replyTo' in data) || data.replyTo == null || data.replyTo is map)
+        && (!('reactions' in data) || data.reactions is map);
+    }
+
+    // --- COLECTION MATCH RULES ---
+
+    // 1. Workspace Rooms / Channels
+    match /channels/{channelId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(channelId) && isValidChatChannel(incoming());
+      allow update, delete: if false; // Channels are read-only-creator locks 
+    }
+
+    // 2. Chat Feed Messages
+    match /messages/{messageId} {
+      allow read, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(messageId) && isValidChatMessage(incoming());
+      // Updates are strictly for emoji reactions
+      allow update: if isSignedIn() && isValidId(messageId) && isValidChatMessage(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['reactions'])
+      );
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // 3. Presence Lobbies
+    match /presence/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == userId && isValidUserPresence(incoming());
+      allow delete: if false; // Profile entries are permanent
+    }
+
+    // 4. Test Connectivity Doc
+    match /test/{docId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+  }
+}
